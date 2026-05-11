@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>BESS India Cash Flow Model · IEX</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #0B1A14;
+    --surface:  #122019;
+    --surfH:    #1A2E24;
+    --border:   #243D2F;
+    --borderS:  #3A6B4F;
+    --text:     #E8F0EB;
+    --mid:      #9AB8A4;
+    --light:    #5A8068;
+    --gold:     #E2A925;
+    --goldD:    rgba(226,169,37,0.13);
+    --green:    #3DD68C;
+    --greenD:   rgba(61,214,140,0.12);
+    --red:      #FF6B6B;
+    --redD:     rgba(255,107,107,0.12);
+    --blue:     #5BA4E6;
+    --blueD:    rgba(91,164,230,0.12);
+    --purple:   #C084FC;
+    --purpleD:  rgba(192,132,252,0.12);
+    --teal:     #34D1BF;
+    --amber:    #FB923C;
+    --div:      #1C3226;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+  }
+  code, .mono { font-family: 'Space Mono', monospace; }
+
+  /* ── Header ── */
+  #header {
+    background: linear-gradient(135deg,#0B1F16 0%,#112B1E 60%,#0D2318 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 28px 36px;
+    display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;
+  }
+  .logo-wrap { display:flex; align-items:center; gap:12px; margin-bottom:8px; }
+  .logo-icon {
+    width:40px; height:40px; border-radius:10px;
+    background: linear-gradient(135deg,var(--gold),#F0831A);
+    display:flex; align-items:center; justify-content:center;
+    font-size:20px; box-shadow: 0 4px 16px rgba(226,169,37,0.35);
+    flex-shrink:0;
+  }
+  .logo-sub { font-size:10px; font-weight:700; letter-spacing:0.2em; color:var(--light); text-transform:uppercase; }
+  h1 { font-size:24px; font-weight:800; color:var(--text); letter-spacing:-0.02em; line-height:1.1; }
+  h1 span { font-size:13px; color:var(--gold); font-weight:600; }
+  .tagline { margin-top:4px; font-size:12px; color:var(--mid); font-family:'Space Mono',monospace; }
+  .pills { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .pill {
+    font-size:10px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase;
+    padding:3px 10px; border-radius:20px; border:1px solid; white-space:nowrap;
+  }
+
+  /* ── Layout ── */
+  #app { padding:28px 36px; max-width:1300px; }
+
+  /* ── Controls grid ── */
+  .ctrl-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:20px; }
+  .panel {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:8px; padding:20px 22px;
+  }
+  .panel-title {
+    font-size:10px; font-weight:800; color:var(--light); text-transform:uppercase;
+    letter-spacing:0.12em; margin-bottom:16px; padding-bottom:10px;
+    border-bottom:1px solid var(--div);
+  }
+  .slider-row { margin-bottom:14px; }
+  .slider-label-row { display:flex; justify-content:space-between; margin-bottom:5px; }
+  .slider-label { font-size:10px; font-weight:700; color:var(--light); text-transform:uppercase; letter-spacing:0.08em; }
+  .slider-val   { font-size:12px; font-weight:700; color:var(--text); font-family:'Space Mono',monospace; }
+  input[type=range] { width:100%; height:4px; cursor:pointer; border-radius:4px; outline:none; border:none; }
+
+  .strat-btns { display:flex; gap:8px; margin-top:8px; }
+  .strat-btn {
+    flex:1; padding:9px 0; font-size:11px; font-weight:700; border-radius:6px; cursor:pointer;
+    border:1.5px solid var(--border); background:transparent; color:var(--mid);
+    transition:all 0.15s; font-family:'Syne',sans-serif;
+  }
+  .strat-btn.active { border-color:var(--green); background:var(--greenD); color:var(--green); }
+
+  /* ── Augmentation panel ── */
+  #aug-panel { border-left:2px solid var(--gold); }
+  .aug-toggle {
+    padding:6px 16px; font-size:11px; font-weight:700; border-radius:6px; cursor:pointer;
+    border:1.5px solid var(--border); background:transparent; color:var(--mid);
+    margin-right:12px; font-family:'Syne',sans-serif; transition:all 0.15s;
+  }
+  .aug-toggle.on { border-color:var(--gold); background:var(--goldD); color:var(--gold); }
+  .aug-cost-label { font-size:11px; color:var(--mid); }
+  .aug-cost-label strong { color:var(--gold); }
+  #aug-sliders { margin-top:14px; }
+
+  /* ── KPI Cards ── */
+  .kpi-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:12px; margin-bottom:24px; }
+  .kpi-card {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:8px; padding:16px 16px; border-left:3px solid;
+  }
+  .kpi-lbl { font-size:10px; font-weight:700; color:var(--light); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:8px; }
+  .kpi-val { font-size:20px; font-weight:800; line-height:1.1; margin-bottom:4px; font-family:'Space Mono',monospace; }
+  .kpi-sub { font-size:10px; color:var(--mid); line-height:1.5; font-family:'Space Mono',monospace; }
+
+  /* ── Charts ── */
+  .chart-grid-2 { display:grid; grid-template-columns:1.2fr 0.8fr; gap:16px; margin-bottom:16px; }
+  .chart-grid-eq { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+  .chart-wrap { position:relative; height:260px; }
+
+  /* ── Tables ── */
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; }
+  th {
+    padding:9px 10px; font-size:10px; font-weight:700; text-transform:uppercase;
+    letter-spacing:0.07em; background:var(--bg); border-bottom:2px solid var(--border);
+    white-space:nowrap; font-family:'Space Mono',monospace;
+  }
+  td { padding:7px 10px; font-size:12px; font-family:'Space Mono',monospace; }
+  tr.alt { background:var(--bg); }
+  tr.aug-row { background:var(--goldD) !important; }
+  tfoot tr { border-top:2px solid var(--borderS); background:var(--surfH); }
+  tfoot td { font-weight:700; font-size:12px; }
+
+  /* ── Section margins ── */
+  .mb16 { margin-bottom:16px; }
+  .mb24 { margin-bottom:24px; }
+  .mb28 { margin-bottom:28px; }
+
+  /* ── Footer ── */
+  #footer {
+    font-size:10px; color:var(--light); border-top:1px solid var(--border);
+    padding-top:16px; line-height:2.2; font-family:'Space Mono',monospace;
+    margin-bottom:28px;
+  }
+
+  /* ── Responsive ── */
+  @media(max-width:900px) {
+    .ctrl-grid, .kpi-grid { grid-template-columns:1fr; }
+    .chart-grid-2, .chart-grid-eq { grid-template-columns:1fr; }
+    #app { padding:16px; }
+    #header { padding:20px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<div id="header">
+  <div>
+    <div class="logo-wrap">
+      <div class="logo-icon">⚡</div>
+      <div>
+        <div class="logo-sub">BESS Financial Model · India IEX</div>
+        <h1>Cash Flow Projector <span>v5</span></h1>
+      </div>
+    </div>
+    <div class="tagline">Utility-scale · IEX DAM/TAM · LFP nonlinear degradation · DoD-adjusted · Capacity augmentation</div>
+  </div>
+  <div class="pills">
+    <span class="pill" style="color:var(--green);border-color:rgba(61,214,140,0.4);background:var(--greenD)">Capacity market</span>
+    <span class="pill" style="color:var(--blue);border-color:rgba(91,164,230,0.4);background:var(--blueD)">1 cycle/day</span>
+    <span class="pill" style="color:var(--gold);border-color:rgba(226,169,37,0.4);background:var(--goldD)">LFP</span>
+    <span class="pill" style="color:var(--teal);border-color:rgba(52,209,191,0.4);background:rgba(52,209,191,0.1)">IEX FY2026</span>
+  </div>
+</div>
+
+<div id="app">
+
+  <!-- ── CONTROLS ── -->
+  <div class="ctrl-grid mb16">
+
+    <!-- System -->
+    <div class="panel">
+      <div class="panel-title">⚙ System</div>
+      <div class="slider-row">
+        <div class="slider-label-row">
+          <span class="slider-label">Capex (USD/kWh)</span>
+          <span class="slider-val" id="lbl-capex">$225 · ₹18,788/kWh</span>
+        </div>
+        <input type="range" id="sl-capex" min="125" max="334" value="225" style="accent-color:var(--gold)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label-row">
+          <span class="slider-label">Nameplate Capacity</span>
+          <span class="slider-val" id="lbl-cap">100 MWh</span>
+        </div>
+        <input type="range" id="sl-cap" min="10" max="500" step="10" value="100" style="accent-color:var(--gold)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label-row">
+          <span class="slider-label">Depth of Discharge</span>
+          <span class="slider-val" id="lbl-dod">90% → 90 MWh usable</span>
+        </div>
+        <input type="range" id="sl-dod" min="70" max="100" value="90" style="accent-color:var(--teal)">
+      </div>
+    </div>
+
+    <!-- Operation -->
+    <div class="panel">
+      <div class="panel-title">⚡ Operation</div>
+      <div class="slider-row">
+        <div class="slider-label-row">
+          <span class="slider-label">Round-trip Efficiency</span>
+          <span class="slider-val" id="lbl-rte">90%</span>
+        </div>
+        <input type="range" id="sl-rte" min="80" max="95" value="90" style="accent-color:var(--blue)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label-row">
+          <span class="slider-label">Availability</span>
+          <span class="slider-val" id="lbl-avail">95%</span>
+        </div>
+        <input type="range" id="sl-avail" min="85" max="100" value="95" style="accent-color:var(--blue)">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label-row"><span class="slider-label">Charge Strategy</span></div>
+        <div class="strat-btns">
+          <button class="strat-btn active" id="btn-solar" onclick="setStrategy('solar')">☀ Solar surplus</button>
+          <button class="strat-btn" id="btn-offpeak" onclick="setStrategy('offpeak')">◑ Off-peak</button>
+        </div>
+      </div>
+      <div class="slider-row" style="margin-top:10px">
+        <div class="slider-label-row">
+          <span class="slider-label">Target Payback</span>
+          <span class="slider-val" id="lbl-tgt">7 years</span>
+        </div>
+        <input type="range" id="sl-tgt" min="4" max="10" value="7" style="accent-color:var(--green)">
+      </div>
+    </div>
+
+    <!-- Augmentation -->
+    <div class="panel" id="aug-panel">
+      <div class="panel-title">🔋 Augmentation</div>
+      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:0">
+        <button class="aug-toggle on" id="btn-aug" onclick="toggleAug()">✓ Enabled</button>
+        <span class="aug-cost-label">Cost: <strong id="aug-cost-lbl">₹0.00 Cr</strong></span>
+      </div>
+      <div id="aug-sliders">
+        <div class="slider-row" style="margin-top:14px">
+          <div class="slider-label-row">
+            <span class="slider-label">Augment at Year End</span>
+            <span class="slider-val" id="lbl-augyr">Y5</span>
+          </div>
+          <input type="range" id="sl-augyr" min="3" max="8" value="5" style="accent-color:var(--gold)">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label-row">
+            <span class="slider-label">Cell Cost (USD/kWh)</span>
+            <span class="slider-val" id="lbl-augcell">$40/kWh</span>
+          </div>
+          <input type="range" id="sl-augcell" min="20" max="100" step="5" value="40" style="accent-color:var(--gold)">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label-row">
+            <span class="slider-label">Restore SoH to</span>
+            <span class="slider-val" id="lbl-augsoh">90%</span>
+          </div>
+          <input type="range" id="sl-augsoh" min="80" max="95" value="90" style="accent-color:var(--gold)">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── KPI CARDS ── -->
+  <div class="kpi-grid mb24">
+    <div class="kpi-card" style="border-left-color:var(--red)">
+      <div class="kpi-lbl">💰 Total Capex</div>
+      <div class="kpi-val" id="kpi-capex" style="color:var(--red)">—</div>
+      <div class="kpi-sub" id="kpi-capex-sub">—</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:var(--gold)">
+      <div class="kpi-lbl">⚡ Aug Cost</div>
+      <div class="kpi-val" id="kpi-aug" style="color:var(--gold)">—</div>
+      <div class="kpi-sub" id="kpi-aug-sub">—</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:var(--green)">
+      <div class="kpi-lbl">📅 Payback</div>
+      <div class="kpi-val" id="kpi-payback" style="color:var(--green)">—</div>
+      <div class="kpi-sub" id="kpi-payback-sub">—</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:var(--blue)">
+      <div class="kpi-lbl">📈 Year-1 Net</div>
+      <div class="kpi-val" id="kpi-y1" style="color:var(--blue)">—</div>
+      <div class="kpi-sub">rev − charging − opex</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:var(--purple)">
+      <div class="kpi-lbl">💲 Min Sell Price</div>
+      <div class="kpi-val" id="kpi-minsell" style="color:var(--purple)">—</div>
+      <div class="kpi-sub" id="kpi-minsell-sub">—</div>
+    </div>
+    <div class="kpi-card" style="border-left-color:var(--teal)">
+      <div class="kpi-lbl">↕ Avg Spread Y1</div>
+      <div class="kpi-val" id="kpi-spread" style="color:var(--teal)">—</div>
+      <div class="kpi-sub" id="kpi-spread-sub">—</div>
+    </div>
+  </div>
+
+  <!-- ── CHARTS ROW 1 ── -->
+  <div class="chart-grid-2">
+    <div class="panel mb16">
+      <div class="panel-title">📊 Seasonal IEX Price Spread — Year 1 (₹/kWh)</div>
+      <div class="chart-wrap"><canvas id="ch-spread"></canvas></div>
+    </div>
+    <div class="panel mb16">
+      <div class="panel-title">🔋 SoH Degradation Curve — 10 Year</div>
+      <div class="chart-wrap"><canvas id="ch-soh"></canvas></div>
+      <div style="font-size:9px;color:var(--light);margin-top:8px;line-height:2;font-family:'Space Mono',monospace" id="soh-phase-note"></div>
+    </div>
+  </div>
+
+  <!-- ── CHARTS ROW 2 ── -->
+  <div class="chart-grid-eq">
+    <div class="panel mb16">
+      <div class="panel-title">📈 10-Year Cumulative Cashflow (₹ Cr)</div>
+      <div class="chart-wrap"><canvas id="ch-cum"></canvas></div>
+    </div>
+    <div class="panel mb16">
+      <div class="panel-title">💹 Annual Revenue vs Costs (₹ Cr)</div>
+      <div class="chart-wrap"><canvas id="ch-annual"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ── SOH YoY TABLE ── -->
+  <div class="panel mb16">
+    <div class="panel-title">🔋 Battery SoH Degradation — Year on Year</div>
+    <div class="table-wrap">
+      <table id="tbl-soh">
+        <thead><tr>
+          <th style="text-align:left;color:var(--mid)">Year</th>
+          <th style="text-align:right;color:var(--gold)">SoH Start</th>
+          <th style="text-align:right;color:var(--gold)">SoH End</th>
+          <th style="text-align:right;color:var(--red)">SoH Loss</th>
+          <th style="text-align:right;color:var(--teal)">Usable Cap (MWh)</th>
+          <th style="text-align:right;color:var(--mid)">DoD Factor</th>
+          <th style="text-align:right;color:var(--amber)">Augmentation</th>
+        </tr></thead>
+        <tbody id="tbody-soh"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── COST BREAKDOWN TABLE ── -->
+  <div class="panel mb16">
+    <div class="panel-title">📋 Year-by-Year Full Cost Breakdown (₹ Cr)</div>
+    <div class="table-wrap">
+      <table id="tbl-yr">
+        <thead><tr>
+          <th style="text-align:left;color:var(--mid)">Year</th>
+          <th style="text-align:right;color:var(--blue)">Revenue</th>
+          <th style="text-align:right;color:var(--red)">Charging Cost</th>
+          <th style="text-align:right;color:var(--purple)">Opex</th>
+          <th style="text-align:right;color:var(--gold)">Aug Cost</th>
+          <th style="text-align:right;color:var(--green)">Net Cashflow</th>
+          <th style="text-align:right;color:var(--green)">Cumulative</th>
+          <th style="text-align:right;color:var(--mid)">ROI %</th>
+          <th style="text-align:right;color:var(--gold)">SoH End</th>
+        </tr></thead>
+        <tbody id="tbody-yr"></tbody>
+        <tfoot><tr id="tfoot-yr"></tr></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── MONTHLY TABLE ── -->
+  <div class="panel mb28">
+    <div class="panel-title">📅 Monthly Detail — Year 1</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th style="text-align:left;color:var(--mid)">Month</th>
+          <th style="text-align:right;color:var(--red)">Buy ₹/kWh</th>
+          <th style="text-align:right;color:var(--blue)">Sell ₹/kWh</th>
+          <th style="text-align:right;color:var(--green)">Spread</th>
+          <th style="text-align:right;color:var(--blue)">Revenue (₹L)</th>
+          <th style="text-align:right;color:var(--red)">Chrg Cost (₹L)</th>
+          <th style="text-align:right;color:var(--purple)">Opex (₹L)</th>
+          <th style="text-align:right;color:var(--green)">Net (₹L)</th>
+          <th style="text-align:right;color:var(--gold)">SoH %</th>
+        </tr></thead>
+        <tbody id="tbody-mo"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="footer"></div>
+</div>
+
+<script>
+// ── Constants ─────────────────────────────────────────────────────────────────
+const MONTHS       = ["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"];
+const PEAK         = [5.26,6.80,7.20,5.80,4.60,3.58,4.20,3.52,3.92,4.40,3.58,4.20];
+const OFF_PEAK     = [2.80,3.10,3.40,2.90,2.50,2.20,2.60,2.30,2.70,2.90,2.50,2.60];
+const FX           = 83.5;
+const OPEX_KWH_YR  = 1.0;
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let S = {
+  capex:225, cap:100, dod:0.90, rte:0.90, avail:0.95,
+  strategy:"solar", targetYrs:7,
+  augOn:true, augYr:5, augCell:40, augSoH:0.90
+};
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const toCr  = v => +(v/1e7).toFixed(2);
+const toLakh= v => +(v/1e5).toFixed(2);
+const fmtCr = v => `₹${toCr(v)} Cr`;
+const cl    = v => v >= 0 ? 'var(--green)' : 'var(--red)';
+
+function dodFactor(dod){ return 0.4 + 0.6*Math.pow(dod,1.5); }
+
+function buildSoH(augMonth, augSoH, dod){
+  const df = dodFactor(dod);
+  const c  = new Array(122); c[0]=1.0;
+  for(let m=1;m<=121;m++){
+    let s = c[m-1];
+    if(m===augMonth) s = augSoH;
+    const rate = m<=60?0.0015:m<=84?0.0025:0.0035;
+    c[m] = s*(1-rate*df);
+  }
+  return c;
+}
+
+// ── Core computation ──────────────────────────────────────────────────────────
+function compute(){
+  const {capex,cap,dod,rte,avail,strategy,targetYrs,augOn,augYr,augCell,augSoH} = S;
+  const totalCapex = cap*1000*capex*FX;
+  const augMonth   = augOn ? augYr*12 : 99999;
+  const soh        = buildSoH(augMonth, augSoH, dod);
+
+  const sohBeforeAug = soh[Math.min(augMonth-1,120)];
+  const augCostTotal = augOn ? cap*1000*(1-sohBeforeAug)*augCell*FX : 0;
+
+  // Monthly Year-1
+  const monthly = MONTHS.map((month,i)=>{
+    const s    = soh[i];
+    const eff  = cap*s*avail*dod;
+    const buy  = strategy==='solar' ? Math.max(0.5,OFF_PEAK[i]-0.8) : OFF_PEAK[i];
+    const sell = PEAK[i];
+    const rev  = eff*rte*30*1000*sell;
+    const chrg = eff*30*1000*buy;
+    const opex = eff*1000*(OPEX_KWH_YR/12);
+    return {
+      month, buy:+buy.toFixed(2), sell:+sell.toFixed(2),
+      spread:+(sell-buy).toFixed(2),
+      revL:toLakh(rev), chrgL:toLakh(chrg), opexL:toLakh(opex),
+      netL:toLakh(rev-chrg-opex),
+      sohPct:+(s*100).toFixed(1)
+    };
+  });
+
+  // Yearly
+  let cum = -totalCapex;
+  const yearly = Array.from({length:10},(_,y)=>{
+    let rev=0,chrg=0,opex=0;
+    for(let m=0;m<12;m++){
+      const s   = soh[y*12+m];
+      const eff = cap*s*avail*dod;
+      const buy = strategy==='solar' ? Math.max(0.5,OFF_PEAK[m]-0.8) : OFF_PEAK[m];
+      rev  += eff*rte*30*1000*PEAK[m];
+      chrg += eff*30*1000*buy;
+      opex += eff*1000*(OPEX_KWH_YR/12);
+    }
+    const isAug = augOn && (y+1)===augYr;
+    const augAmt= isAug ? augCostTotal : 0;
+    const net   = rev-chrg-opex-augAmt;
+    cum += net;
+    const sStart= soh[y*12];
+    const sEnd  = soh[Math.min(y*12+11,120)];
+    return {
+      year:`Y${y+1}`,
+      revCr:toCr(rev), chrgCr:toCr(chrg), opexCr:toCr(opex),
+      augCr: isAug?toCr(augCostTotal):0,
+      netCr:toCr(net), cumCr:toCr(cum),
+      roi:+((net/totalCapex)*100).toFixed(2),
+      sohStart:+(sStart*100).toFixed(2),
+      sohEnd:+(sEnd*100).toFixed(2),
+      sohLoss:+((sStart-sEnd)*100).toFixed(2),
+      effCap:+(cap*sEnd*avail*dod).toFixed(1),
+      isAug
+    };
+  });
+
+  // SoH chart points (every 2 months)
+  const sohChart = Array.from({length:61},(_,i)=>({mo:i*2, v:+(soh[i*2]*100).toFixed(2)}));
+
+  // KPIs
+  const payback   = yearly.find(r=>r.cumCr>=0)?.year ?? '>10Y';
+  const onTrack   = payback!=='>10Y' && +payback.replace('Y','')<=targetYrs;
+  const avgBuy    = (monthly.reduce((s,m)=>s+m.buy,0)/12).toFixed(2);
+  const avgSell   = (monthly.reduce((s,m)=>s+m.sell,0)/12).toFixed(2);
+  const avgSpread = (monthly.reduce((s,m)=>s+m.spread,0)/12).toFixed(2);
+  const totEnergy = cap*dod*1000*rte*365*targetYrs*avail;
+  const minSell   = ((totalCapex+augCostTotal)/totEnergy
+                     + monthly.reduce((s,m)=>s+m.buy,0)/12).toFixed(2);
+  const df = dodFactor(dod);
+
+  return {totalCapex,augCostTotal,monthly,yearly,sohChart,
+          payback,onTrack,avgBuy,avgSell,avgSpread,minSell,df,augMonth,soh};
+}
+
+// ── Charts ────────────────────────────────────────────────────────────────────
+let charts = {};
+const GRID_CFG = {color:'rgba(28,50,38,0.8)'};
+const TICK_CFG = {color:'#5A8068',font:{size:10,family:"'Space Mono',monospace"}};
+const CHART_DEFAULTS = {
+  animation:{duration:300},
+  plugins:{legend:{labels:{color:'#9AB8A4',font:{size:10,family:"'Space Mono',monospace"},boxWidth:12,padding:12}}},
+  responsive:true, maintainAspectRatio:false,
+};
+
+function mkChart(id, cfg){
+  const el = document.getElementById(id);
+  if(charts[id]) charts[id].destroy();
+  charts[id] = new Chart(el, cfg);
+}
+
+function renderCharts(d){
+  const mo = d.monthly;
+  const yr = d.yearly;
+
+  // 1. Seasonal spread
+  mkChart('ch-spread',{
+    type:'bar',
+    data:{
+      labels:MONTHS,
+      datasets:[
+        {type:'line',label:'Sell (peak)',data:mo.map(m=>m.sell),borderColor:'#5BA4E6',backgroundColor:'rgba(91,164,230,0.08)',borderWidth:2.5,pointRadius:3,pointBackgroundColor:'#5BA4E6',tension:0.3,yAxisID:'y',order:1},
+        {type:'line',label:'Buy (off-peak)',data:mo.map(m=>m.buy),borderColor:'#FF6B6B',backgroundColor:'rgba(255,107,107,0.08)',borderWidth:2.5,pointRadius:3,pointBackgroundColor:'#FF6B6B',tension:0.3,yAxisID:'y',order:2},
+        {type:'bar',label:'Spread',data:mo.map(m=>m.spread),backgroundColor:mo.map(m=>m.spread>=3?'rgba(61,214,140,0.35)':'rgba(226,169,37,0.3)'),borderRadius:4,yAxisID:'y',order:3},
+      ]
+    },
+    options:{...CHART_DEFAULTS,
+      scales:{
+        y:{grid:GRID_CFG,ticks:{...TICK_CFG,callback:v=>`₹${v}`},border:{color:'transparent'},min:0,max:9},
+        x:{grid:{display:false},ticks:TICK_CFG,border:{color:'#243D2F'}}
+      },
+      plugins:{...CHART_DEFAULTS.plugins,
+        tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ₹${ctx.parsed.y}/kWh`}}}
+    }
+  });
+
+  // 2. SoH curve
+  const sohLabels = d.sohChart.map(p=>p.mo);
+  const sohVals   = d.sohChart.map(p=>p.v);
+  const augX      = d.augMonth <= 120 ? d.augMonth : null;
+  mkChart('ch-soh',{
+    type:'line',
+    data:{
+      labels:sohLabels,
+      datasets:[
+        {label:'SoH %',data:sohVals,borderColor:'#E2A925',backgroundColor:'rgba(226,169,37,0.12)',borderWidth:2.5,pointRadius:0,fill:true,tension:0.3}
+      ]
+    },
+    options:{...CHART_DEFAULTS,
+      scales:{
+        y:{grid:GRID_CFG,ticks:{...TICK_CFG,callback:v=>`${v}%`},border:{color:'transparent'},min:70,max:102},
+        x:{grid:{display:false},ticks:{...TICK_CFG,maxTicksLimit:11},border:{color:'#243D2F'},title:{display:true,text:'Month',color:'#5A8068',font:{size:9}}}
+      },
+      plugins:{...CHART_DEFAULTS.plugins,
+        annotation:{annotations:{}}, // handled via afterDraw below
+        tooltip:{callbacks:{label:ctx=>`SoH: ${ctx.parsed.y}%`,title:ctx=>`Month ${ctx[0].label}`}}
+      }
+    }
+  });
+
+  // 3. Cumulative
+  mkChart('ch-cum',{
+    type:'line',
+    data:{
+      labels:yr.map(r=>r.year),
+      datasets:[
+        {label:'Cumulative (₹ Cr)',data:yr.map(r=>r.cumCr),borderColor:'#3DD68C',backgroundColor:'rgba(61,214,140,0.1)',borderWidth:2.5,pointRadius:4,pointBackgroundColor:yr.map(r=>r.cumCr>=0?'#3DD68C':'#FF6B6B'),fill:true,tension:0.3}
+      ]
+    },
+    options:{...CHART_DEFAULTS,
+      scales:{
+        y:{grid:GRID_CFG,ticks:{...TICK_CFG,callback:v=>`₹${v}Cr`},border:{color:'transparent'}},
+        x:{grid:{display:false},ticks:TICK_CFG,border:{color:'#243D2F'}}
+      },
+      plugins:{...CHART_DEFAULTS.plugins,
+        tooltip:{callbacks:{label:ctx=>`₹${ctx.parsed.y} Cr`}}}
+    }
+  });
+
+  // 4. Annual stacked
+  mkChart('ch-annual',{
+    type:'bar',
+    data:{
+      labels:yr.map(r=>r.year),
+      datasets:[
+        {label:'Revenue',data:yr.map(r=>r.revCr),backgroundColor:'rgba(91,164,230,0.8)',borderRadius:3,order:2},
+        {label:'Charging cost',data:yr.map(r=>-r.chrgCr),backgroundColor:'rgba(255,107,107,0.8)',borderRadius:3,order:2},
+        {label:'Opex',data:yr.map(r=>-r.opexCr),backgroundColor:'rgba(192,132,252,0.8)',borderRadius:3,order:2},
+        {label:'Augmentation',data:yr.map(r=>-r.augCr),backgroundColor:'rgba(226,169,37,0.9)',borderRadius:3,order:2},
+        {type:'line',label:'Net CF',data:yr.map(r=>r.netCr),borderColor:'#3DD68C',borderWidth:2.5,pointRadius:4,pointBackgroundColor:'#3DD68C',tension:0.3,order:1,yAxisID:'y'},
+      ]
+    },
+    options:{...CHART_DEFAULTS,
+      scales:{
+        y:{grid:GRID_CFG,ticks:{...TICK_CFG,callback:v=>`₹${v}`},border:{color:'transparent'},stacked:false},
+        x:{grid:{display:false},ticks:TICK_CFG,border:{color:'#243D2F'}}
+      },
+      plugins:{...CHART_DEFAULTS.plugins,
+        tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ₹${Math.abs(ctx.parsed.y).toFixed(2)} Cr`}}}
+    }
+  });
+}
+
+// ── DOM updates ───────────────────────────────────────────────────────────────
+function renderKPIs(d){
+  const {totalCapex,augCostTotal,payback,onTrack,avgBuy,avgSell,avgSpread,minSell,yearly,S:_} = d;
+  const y1 = yearly[0];
+  document.getElementById('kpi-capex').textContent     = fmtCr(totalCapex);
+  document.getElementById('kpi-capex-sub').textContent = `$${(totalCapex/1e7/FX*10).toFixed(1)}M USD · ${S.cap} MWh`;
+  document.getElementById('kpi-aug').textContent       = S.augOn ? fmtCr(augCostTotal) : '—';
+  document.getElementById('kpi-aug-sub').textContent   = S.augOn ? `Y${S.augYr} · $${S.augCell}/kWh cells` : 'disabled';
+  const pb = document.getElementById('kpi-payback');
+  pb.textContent = payback;
+  pb.style.color = onTrack ? 'var(--green)' : 'var(--red)';
+  document.getElementById('kpi-payback-sub').textContent = `Target ${S.targetYrs}Y · ${onTrack?'✓ On track':'⚠ Off track'}`;
+  document.getElementById('kpi-y1').textContent         = `₹${y1.netCr} Cr`;
+  document.getElementById('kpi-minsell').textContent    = `₹${minSell}/kWh`;
+  document.getElementById('kpi-minsell-sub').textContent= `${S.targetYrs}Y payback incl. aug`;
+  document.getElementById('kpi-spread').textContent     = `₹${avgSpread}/kWh`;
+  document.getElementById('kpi-spread-sub').textContent = `Buy ₹${avgBuy} → Sell ₹${avgSell}`;
+  document.getElementById('aug-cost-lbl').textContent   = fmtCr(augCostTotal);
+  document.getElementById('soh-phase-note').textContent =
+    `Phase 1 (0–60m) 0.15%/mo · Phase 2 (60–84m) 0.25%/mo · Phase 3 (84m+) 0.35%/mo · DoD factor ${(d.df*100).toFixed(0)}%`;
+}
+
+function sohColor(v){ return v>=85?'var(--green)':v>=80?'var(--gold)':'var(--red)'; }
+
+function renderTables(d){
+  const {monthly,yearly} = d;
+
+  // SoH YoY
+  document.getElementById('tbody-soh').innerHTML = yearly.map((r,i)=>`
+    <tr class="${r.isAug?'aug-row':i%2===1?'alt':''}">
+      <td style="text-align:left;color:${r.isAug?'var(--gold)':'var(--text)'};font-weight:${r.isAug?700:400}">${r.year}${r.isAug?' ⚡':''}</td>
+      <td style="text-align:right;color:var(--gold)">${r.sohStart}%</td>
+      <td style="text-align:right;color:${sohColor(r.sohEnd)};font-weight:700">${r.sohEnd}%</td>
+      <td style="text-align:right;color:var(--red)">−${r.sohLoss}%</td>
+      <td style="text-align:right;color:var(--teal)">${r.effCap} MWh</td>
+      <td style="text-align:right;color:var(--mid)">${(d.df*100).toFixed(0)}%</td>
+      <td style="text-align:right;color:${r.isAug?'var(--gold)':'var(--light)'}">
+        ${r.isAug?`₹${r.augCr} Cr · SoH → ${(S.augSoH*100).toFixed(0)}%`:'—'}
+      </td>
+    </tr>`).join('');
+
+  // Cost breakdown
+  document.getElementById('tbody-yr').innerHTML = yearly.map((r,i)=>`
+    <tr class="${r.isAug?'aug-row':i%2===1?'alt':''}">
+      <td style="text-align:left;color:${r.isAug?'var(--gold)':'var(--text)'};font-weight:${r.isAug?700:400}">${r.year}${r.isAug?' ⚡':''}</td>
+      <td style="text-align:right;color:var(--blue)">₹${r.revCr}</td>
+      <td style="text-align:right;color:var(--red)">−₹${r.chrgCr}</td>
+      <td style="text-align:right;color:var(--purple)">−₹${r.opexCr}</td>
+      <td style="text-align:right;color:${r.isAug?'var(--gold)':'var(--light)'}">
+        ${r.isAug?`−₹${r.augCr}`:'—'}
+      </td>
+      <td style="text-align:right;color:${cl(r.netCr)};font-weight:700">₹${r.netCr}</td>
+      <td style="text-align:right;color:${cl(r.cumCr)};font-weight:${r.cumCr>=0?700:400}">₹${r.cumCr}</td>
+      <td style="text-align:right;color:var(--mid)">${r.roi}%</td>
+      <td style="text-align:right;color:${sohColor(r.sohEnd)}">${r.sohEnd}%</td>
+    </tr>`).join('');
+
+  // Totals
+  const tot = k => yearly.reduce((s,r)=>+(s + +r[k]),0).toFixed(2);
+  document.getElementById('tfoot-yr').innerHTML = `
+    <td style="text-align:left;color:var(--mid);padding:9px 10px">10-yr Total</td>
+    <td style="text-align:right;color:var(--blue);padding:9px 10px">₹${tot('revCr')}</td>
+    <td style="text-align:right;color:var(--red);padding:9px 10px">−₹${tot('chrgCr')}</td>
+    <td style="text-align:right;color:var(--purple);padding:9px 10px">−₹${tot('opexCr')}</td>
+    <td style="text-align:right;color:var(--gold);padding:9px 10px">${S.augOn?`−₹${toCr(d.augCostTotal)}`:'—'}</td>
+    <td style="text-align:right;color:var(--green);padding:9px 10px">₹${tot('netCr')}</td>
+    <td colspan="3" style="text-align:right;color:var(--light);padding:9px 10px;font-size:10px">see cumulative column</td>`;
+
+  // Monthly
+  document.getElementById('tbody-mo').innerHTML = monthly.map((r,i)=>`
+    <tr class="${i%2===1?'alt':''}">
+      <td style="text-align:left;color:var(--text);font-weight:700">${r.month}</td>
+      <td style="text-align:right;color:var(--red)">₹${r.buy}</td>
+      <td style="text-align:right;color:var(--blue)">₹${r.sell}</td>
+      <td style="text-align:right;color:${r.spread>=3?'var(--green)':'var(--gold)'};font-weight:700">₹${r.spread}</td>
+      <td style="text-align:right;color:var(--blue)">₹${r.revL}L</td>
+      <td style="text-align:right;color:var(--red)">−₹${r.chrgL}L</td>
+      <td style="text-align:right;color:var(--purple)">−₹${r.opexL}L</td>
+      <td style="text-align:right;color:var(--green);font-weight:700">₹${r.netL}L</td>
+      <td style="text-align:right;color:${sohColor(r.sohPct)}">${r.sohPct}%</td>
+    </tr>`).join('');
+
+  document.getElementById('footer').innerHTML =
+    `<strong style="color:var(--mid)">Assumptions</strong> · IEX DAM FY2026 seasonal actuals ·
+     Solar surplus = off-peak − ₹0.8/kWh · O&M ₹${OPEX_KWH_YR}/kWh/yr (scales with effective capacity) ·
+     LFP nonlinear degradation scaled by DoD factor · Augmentation = lost capacity × cell cost ·
+     1 cycle/day · 4-hour LFP · ₹${FX}/USD · <strong style="color:var(--red)">Indicative only — not investment advice.</strong>`;
+}
+
+// ── Render all ────────────────────────────────────────────────────────────────
+function update(){
+  const d = compute();
+  renderKPIs(d);
+  renderCharts(d);
+  renderTables(d);
+}
+
+// ── Slider wiring ─────────────────────────────────────────────────────────────
+function wire(id, key, transform, labelId, labelFn){
+  document.getElementById(id).addEventListener('input', e=>{
+    S[key] = transform(e.target.value);
+    document.getElementById(labelId).textContent = labelFn(S[key]);
+    update();
+  });
+}
+
+wire('sl-capex','capex', v=>+v, 'lbl-capex',
+  v=>`$${v} · ₹${(v*FX).toFixed(0)}/kWh`);
+wire('sl-cap','cap', v=>+v, 'lbl-cap',
+  v=>`${v} MWh`);
+wire('sl-dod','dod', v=>v/100, 'lbl-dod',
+  v=>`${(v*100).toFixed(0)}% → ${(S.cap*v).toFixed(0)} MWh usable`);
+wire('sl-rte','rte', v=>v/100, 'lbl-rte',
+  v=>`${(v*100).toFixed(0)}%`);
+wire('sl-avail','avail', v=>v/100, 'lbl-avail',
+  v=>`${(v*100).toFixed(0)}%`);
+wire('sl-tgt','targetYrs', v=>+v, 'lbl-tgt',
+  v=>`${v} years`);
+wire('sl-augyr','augYr', v=>+v, 'lbl-augyr',
+  v=>`Y${v}`);
+wire('sl-augcell','augCell', v=>+v, 'lbl-augcell',
+  v=>`$${v}/kWh`);
+wire('sl-augsoh','augSoH', v=>v/100, 'lbl-augsoh',
+  v=>`${(v*100).toFixed(0)}%`);
+
+// Also refresh dod label when cap changes
+document.getElementById('sl-cap').addEventListener('input',()=>{
+  document.getElementById('lbl-dod').textContent =
+    `${(S.dod*100).toFixed(0)}% → ${(S.cap*S.dod).toFixed(0)} MWh usable`;
+});
+
+function setStrategy(s){
+  S.strategy = s;
+  document.getElementById('btn-solar').classList.toggle('active', s==='solar');
+  document.getElementById('btn-offpeak').classList.toggle('active', s==='offpeak');
+  update();
+}
+
+function toggleAug(){
+  S.augOn = !S.augOn;
+  const btn = document.getElementById('btn-aug');
+  btn.textContent = S.augOn ? '✓ Enabled' : 'Disabled';
+  btn.classList.toggle('on', S.augOn);
+  document.getElementById('aug-sliders').style.display = S.augOn ? 'block' : 'none';
+  update();
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+Chart.defaults.color = '#9AB8A4';
+update();
+</script>
+</body>
+</html>
